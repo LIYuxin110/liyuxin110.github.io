@@ -59,7 +59,7 @@ function getUrlParam(k){return new URLSearchParams(location.search).get(k)}
 async function init(){
     aid = getUrlParam("id");
     if(!aid){location.href="blog.html";return;}
-    const {data:art}=await supabase.from("articles").select("*").eq("id",aid).single();
+    const {data:art}=await supabase.from("articles").select("id,title,content").eq("id",aid).single();
     if(!art){location.href="blog.html";return;}
     document.getElementById("artTitle").innerText=art.title;
     document.getElementById("artContent").innerText=art.content;
@@ -68,14 +68,14 @@ async function init(){
     loadComments();
 }
 async function loadComments(){
-    const {data}=await supabase.from("comments").select("*").eq("article_id",aid).order("created_at",{asc:false});
+    const {data}=await supabase.from("comments").select("user_id,content,created_at").eq("article_id",aid).order("created_at",{asc:false});
     const wrap=document.getElementById("commentWrap");
     wrap.innerHTML="";
     if(!data||!data.length){wrap.innerHTML="<p style='margin-top:12px'>暂无评论</p>";return;}
     data.forEach(c=>{
         wrap.innerHTML += `
         <div class="comment-item">
-            <div>用户ID:${c.user_id||"匿名"}｜${new Date(c.created_at).toLocaleString()}</div>
+            <div>用户ID:${escapeHtml(c.user_id||"匿名")}｜${escapeHtml(new Date(c.created_at).toLocaleString())}</div>
             <div style="margin-top:6px">${escapeHtml(c.content)}</div>
         </div>`
     })
@@ -90,8 +90,9 @@ async function submitComment(){
     loadComments();
 }
 function escapeHtml(s){
-    if(!s)return"";
-    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    if(s===null||s===undefined)return"";
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+        .replace(/\"/g,"&quot;").replace(/'/g,"&#39;");
 }
 
 async function renderUserNav(){
