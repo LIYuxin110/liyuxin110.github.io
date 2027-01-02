@@ -21,7 +21,7 @@ nav a:hover{color:#38bdf8}
 input,textarea{width:100%;background:#0f172a;color:#e2e8f0;border:1px solid #475569;padding:10px;margin:6px 0;border-radius:6px}
 textarea{min-height:140px}
 .tab-bar{display:flex;gap:10px;margin-bottom:16px}
-.user‑item{padding:10px;border:1px solid #475569;border‑radius:6px;margin:8px 0}
+.user-item{padding:10px;border:1px solid #475569;border-radius:6px;margin:8px 0}
 </style>
 </head>
 <body>
@@ -68,6 +68,13 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let currentTab="art";
 
+// 统一的 HTML 转义：所有插入 innerHTML 的远端数据必须先过这一层
+function esc(v){
+    if(v===null||v===undefined) return "";
+    return String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+        .replace(/\"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
 async function authCheck(){
     const {data:{session}}=await supabase.auth.getSession();
     if(!session){alert("请登录");location.href="login.html";return false;}
@@ -99,15 +106,15 @@ async function publishArticle(){
     }
 }
 async function loadAllArticles(){
-    const {data}=await supabase.from("articles").select("*").order("id",{asc:false});
+    const {data}=await supabase.from("articles").select("id,title").order("id",{asc:false});
     const wrap=document.getElementById("artList");
     wrap.innerHTML="";
     if(!data||!data.length){wrap.innerHTML="<p>暂无文章</p>";return;}
     data.forEach(i=>{
         wrap.innerHTML += `
-        <div style="padding:8px;border:1px solid #475569;border‑radius:6px;margin:6px 0">
-            <b>${i.title}</b>
-            <button class="btn btn-red" onclick="delArt(${i.id})">删除</button>
+        <div style="padding:8px;border:1px solid #475569;border-radius:6px;margin:6px 0">
+            <b>${esc(i.title)}</b>
+            <button class="btn btn-red" onclick="delArt(${Number(i.id)})">删除</button>
         </div>`
     })
 }
@@ -118,24 +125,26 @@ async function delArt(id){
 }
 
 async function loadAllUsers(){
-    const {data}=await supabase.from("user_profile").select("*");
+    const {data}=await supabase.from("user_profile").select("id,is_admin,is_muted,is_banned");
     const wrap=document.getElementById("userList");
     wrap.innerHTML="";
     if(!data||!data.length){wrap.innerHTML="<p>暂无注册用户</p>";return;}
     data.forEach(u=>{
+        const uid=esc(u.id);
+        const jid=encodeURIComponent(String(u.id)).replace(/'/g,"%27");
         wrap.innerHTML += `
-        <div class="user‑item">
-            ID:${u.id}｜管理员:${u.is_admin}｜禁言:${u.is_muted}｜封号:${u.is_banned}
-            <button class="btn" onclick="muteUser('${u.id}',${!u.is_muted})">${u.is_muted?"解除禁言":"设置禁言"}</button>
-            <button class="btn btn-red" onclick="banUser('${u.id}',${!u.is_banned})">${u.is_banned?"解除封号":"封号"}</button>
+        <div class="user-item">
+            ID:${uid}｜管理员:${u.is_admin?"是":"否"}｜禁言:${u.is_muted?"是":"否"}｜封号:${u.is_banned?"是":"否"}
+            <button class="btn" onclick="muteUser('${jid}',${!u.is_muted})">${u.is_muted?"解除禁言":"设置禁言"}</button>
+            <button class="btn btn-red" onclick="banUser('${jid}',${!u.is_banned})">${u.is_banned?"解除封号":"封号"}</button>
         </div>`
     })
 }
 async function muteUser(uid,val){
-    await supabase.from("user_profile").update({is_muted:val}).eq("id",uid);loadAllUsers();
+    await supabase.from("user_profile").update({is_muted:val}).eq("id",decodeURIComponent(uid));loadAllUsers();
 }
 async function banUser(uid,val){
-    await supabase.from("user_profile").update({is_banned:val}).eq("id",uid);loadAllUsers();
+    await supabase.from("user_profile").update({is_banned:val}).eq("id",decodeURIComponent(uid));loadAllUsers();
 }
 
 async function renderUserNav(){
